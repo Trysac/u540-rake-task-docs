@@ -1,0 +1,1 @@
+{"lang": "ruby", "package": "u540-rake-task-docs", "commands": {"install": [["bundle", "install"]], "check": [["ruby", "scripts/check.rb"]]}}
