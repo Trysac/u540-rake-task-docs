@@ -2,35 +2,43 @@
 
 require "spec_helper"
 
-# Property specs: invariants checked on inputs generated from a fixed seed, so every run checks the same cases.
-RSpec.describe "Text.normalize properties" do
-  let(:text) { Trysac::RakeTaskDocs::Text }
-  let(:inputs) do
-    alphabet = [*"a".."z", *"A".."Z", *"0".."9", " ", "\t", "\n", "-", "_", "é", "Ä"]
-    Array.new(200) do |index|
-      random = Random.new(index)
-      core = Array.new(random.rand(1..12)) { alphabet[random.rand(alphabet.size)] }.join
-      "#{" " * random.rand(3)}x#{core}#{"\t" * random.rand(3)}"
+RSpec.describe "Trysac::RakeTaskDocs::Text properties" do
+  let(:text_module) { Trysac::RakeTaskDocs::Text }
+  let(:alphabet) { ["a", "`", "|", " ", "\n", "#"] }
+  let(:rng) { Random.new(20_240_601) }
+
+  def random_text
+    Array.new(rng.rand(0..30)) { alphabet.sample(random: rng) }.join
+  end
+
+  it "truncates within the limit" do
+    200.times do
+      limit = rng.rand(3..20)
+      expect(text_module.truncate(random_text, limit).length).to be <= limit
     end
   end
 
-  it "is idempotent" do
-    inputs.each do |input|
-      once = text.normalize(input)
-      expect(text.normalize(once)).to eq(once)
+  it "never leaves an unescaped pipe or a line break in a cell" do
+    200.times do
+      cell = text_module.cell(random_text)
+      expect(cell).not_to match(/(?<!\\)\|/)
+      expect(cell).not_to match(/[\r\n]/)
     end
   end
 
-  it "leaves no surrounding whitespace" do
-    inputs.each do |input|
-      result = text.normalize(input)
-      expect(result).to eq(result.strip)
+  it "fences longer than any backtick run" do
+    200.times do
+      text = random_text
+      longest = text.scan(/`+/).map(&:length).max || 0
+      expect(text_module.fence(text).length).to be > longest
     end
   end
 
-  it "has no ASCII upper-case letters" do
-    inputs.each do |input|
-      expect(text.normalize(input)).not_to match(/[A-Z]/)
+  it "delimits inline code with a run absent from the text" do
+    200.times do
+      text = random_text
+      ticks = text_module.inline_code(text)[/\A`+/]
+      expect(text.scan(/`+/).map(&:length)).not_to include(ticks.length)
     end
   end
 end

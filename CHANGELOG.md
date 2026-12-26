@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Add `Trysac::RakeTaskDocs.generate` and `Trysac::RakeTaskDocs::Tasks` (`docs:generate`, `docs:check`): Markdown documentation of Rake tasks with arguments, defaults, prerequisites and examples, warnings or `StrictError` for undeclared `@arg`, deterministic output.
 - Initial project structure from the factory utility template.
