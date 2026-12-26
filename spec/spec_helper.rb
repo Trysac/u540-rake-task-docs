@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require "open3"
+require "rbconfig"
+require "stringio"
+require "tmpdir"
 require "trysac/rake_task_docs"
+require_relative "support/rakefile_helper"
 
 RSpec.configure do |config|
   config.expect_with :rspec do |expectations|
@@ -13,4 +19,7 @@ RSpec.configure do |config|
   config.warnings = true
   config.order = :random
   Kernel.srand config.seed
+
+  config.include RakefileHelper
+  config.after { cleanup_tmp_dir }
 end

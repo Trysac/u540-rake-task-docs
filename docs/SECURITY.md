@@ -2,26 +2,14 @@
 
 ## Threat model
 
-The gem `u540-rake-task-docs` is a pure library without I/O. The main risks are:
+The gem `u540-rake-task-docs` reads a Rakefile and writes Markdown. The main risks are:
 
-- **Supply chain**: a compromised gem or CI action. Mitigation: standard library only, every gem
-  pinned by the committed `Gemfile.lock` (frozen installs), bundler-audit (the Ruby Advisory
-  Database) and OSV-Scanner over `Gemfile.lock` in the gates, Dependabot weekly updates, actions
-  pinned by commit SHA, minimal workflow permissions, MFA required to publish
-  (`rubygems_mfa_required`).
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files and RubyGems credentials are never committed.
-- **Insecure code**: code evaluation, command injection, object injection through `Marshal.load`
-  or unsafe YAML, method dispatch chosen by input (`send`), disabled TLS verification.
-  Mitigation: RuboCop's Security and Lint cops and the factory's Semgrep rules
-  (`.semgrep/factory-rules.yml`, `nosemgrep` ignored); fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and raise
-  explicit, documented errors; never deserialize untrusted data with `Marshal`; never build a
-  shell command line from data.
-
-## Publishing
-
-Releases are git tags; publishing on RubyGems needs an account with MFA, whose credentials are
-never stored in the repository.
+- **Defended, supply chain**: the gem depends only on `rake` (13.x); the lockfile is committed and installs are frozen; bundler-audit and OSV-Scanner run over `Gemfile.lock`; actions are pinned by commit SHA.
+- **Defended, untrusted task text**: table cells escape pipes, and code fences and spans are longer than any backtick run, so comment text cannot break the Markdown structure.
+- **Defended, error leakage**: messages never contain more than 200 characters of input and a failed load never echoes the Rakefile source.
+- **Defended, size and resource use**: Rakefiles above 1 MiB, more than 5000 tasks, and comment blocks beyond 200 lines or 2000 characters per line are rejected or cut off.
+- **Not defended, code evaluation**: loading a Rakefile evaluates its top-level Ruby code exactly as `rake` does. Only document Rakefiles you trust.
+- **Not defended, secrets in output**: any text written in a comment or example is copied into the generated file.
+- **Not defended, output consumers**: HTML escaping and web-framework integration are out of scope.
 
 To report a vulnerability, see [SECURITY.md](../SECURITY.md).

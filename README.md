@@ -1,49 +1,85 @@
 # rake-task-docs
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/Trysac/u540-rake-task-docs/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/u540-rake-task-docs/actions/workflows/ci.yml)
 
-Generates Markdown documentation for Rake tasks: arguments with defaults, prerequisites and runnable examples taken from the Rakefile
+Generates Markdown documentation for Rake tasks: arguments with defaults, prerequisites and runnable examples taken from the Rakefile.
 
-## Problem
+`rake -T` shows one line per task and hides arguments, defaults and prerequisites, so team documentation is written by hand and goes stale. This gem builds it from the loaded Rakefile and can fail CI when it is out of date.
 
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+## Installation
 
-## Install
+The package is not published. Install it from the repository by adding this line to your `Gemfile`:
 
 ```ruby
-# Gemfile
-gem "u540-rake-task-docs"
+gem "u540-rake-task-docs", git: "https://github.com/Trysac/u540-rake-task-docs"
 ```
 
-Until it is published on RubyGems, point the Gemfile at a release tag:
-`gem "u540-rake-task-docs", git: "https://github.com/Trysac/u540-rake-task-docs", tag: "v0.1.0"`. Requires Ruby 4.0 or newer. No
-dependencies outside the Ruby standard library.
+Then run `bundle install`. Ruby 4.0 or newer and the `rake` gem (13.x) are required.
 
 ## Usage
+
+### From Ruby
+
+```ruby
+require "trysac/rake_task_docs"
+require "tmpdir"
+Dir.mktmpdir do |dir|
+  path = File.join(dir, "Rakefile")
+  File.write(path, "desc 'Greet a person'\ntask :hello, [:name]\n")
+  puts Trysac::RakeTaskDocs.generate(rakefile: path)
+end
+```
+
+`generate(rakefile: "Rakefile", all: false, strict: false)` returns a frozen `String` (`Trysac::RakeTaskDocs::Document`) whose `warnings` method lists problems found in the comments. With `strict: true` it raises `Trysac::RakeTaskDocs::StrictError` instead. A missing Rakefile raises `Trysac::RakeTaskDocs::Error` with `Rakefile not found: <path>`.
+
+### Documenting a task
+
+Comment lines directly above `desc` describe the arguments and give examples:
+
+```ruby
+# @arg name [String] person to greet (default: world)
+# @example rake hello[Ana]
+desc "Greet a person"
+task :hello, [:name]
+```
+
+This gives a section headed `hello` with the description, the usage `rake hello[name]`, a table with the columns Argument, Type, Description and Default, and a fenced block listing the examples in the order written.
+
+Tasks are grouped by namespace (top-level tasks first) and sorted by name. Tasks without `desc` are left out unless `all: true` is given. Two runs give identical bytes. An `@arg` the task does not declare gives a warning such as `hello: @arg nme is not an argument of the task`.
+
+### Rake tasks
+
+Add the tasks to your Rakefile:
 
 ```ruby
 require "trysac/rake_task_docs"
 
-# normalize trims surrounding whitespace and lower-cases the text.
-Trysac::RakeTaskDocs::Text.normalize("  Hello World ") # => "hello world"
-
-# Blank input is rejected explicitly instead of returning an empty string.
-Trysac::RakeTaskDocs::Text.normalize("   ") # raises Trysac::RakeTaskDocs::BlankInputError ("input is blank")
+Trysac::RakeTaskDocs::Tasks.new(rakefile: "Rakefile", output: "TASKS.md")
 ```
 
-## Documentation
+- `rake docs:generate` writes `TASKS.md`.
+- `rake docs:check` fails with `TASKS.md is out of date` when the file differs and writes nothing, so it can run in CI.
 
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
+`Tasks.new` also accepts `all:`, `strict:` and `err:` (where warnings are printed, default `$stderr`). The gem installs no program.
+
+## Limits
+
+A Rakefile larger than 1 MiB, with more than 5000 tasks, or that fails to load raises `Trysac::RakeTaskDocs::Error` with a stable `code`. Comment blocks above `desc` are read up to 200 lines, each line up to 2000 characters.
+
+## Security note
+
+Loading a Rakefile evaluates its top-level Ruby code, exactly like `rake` does. Tasks are never run, but only document Rakefiles you trust. Output, HTML and web-framework integrations are out of scope. See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## How to verify
 
-Run `make ci` from the repository root. It runs the same gate as the factory and CI, and it must pass before a pull request.
+```sh
+bundle install
+bundle exec rspec
+ruby scripts/check.rb
+```
+
+The specs use no network. One spec starts `rake docs:check` as a separate process and checks exit code 0 when the file is current and 1 when it is out of date.
 
 ## License
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+MIT.
